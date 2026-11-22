@@ -12,6 +12,8 @@ werden technisch durchgesetzt statt per Notizzettel.
 dokumentieren müssen, ihre Daten aber nicht in eine fremde Cloud geben wollen –
 Behörden, Industrie, Versorger, Bildung, Gesundheitswesen.
 
+**Website und Live-Demo:** [besucherlogin.de](https://besucherlogin.de) · [Demo ausprobieren](https://demo.besucherlogin.de) · [Besucherregistrierung DSGVO-konform](https://besucherlogin.de/besucherregistrierung-dsgvo)
+
 ![Besucherübersicht: Erfassungsformular links, Liste der aktuellen und historischen Besucher rechts](assets/screenshot.png)
 
 ## Funktionen
