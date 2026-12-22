@@ -9,7 +9,7 @@ source "$HERE/lib.sh"
 
 require_root
 detect_runtime
-install -d "$BACKUP_DIR"
+install -d -m 700 "$BACKUP_DIR"
 
 TS="$(date +%Y%m%d-%H%M%S)"
 OUT="$BACKUP_DIR/besucher-$TS.db"

@@ -23,6 +23,15 @@ if [ -f "$UNIT_FILE" ] && grep -qE "LICENSE_MODE|LICENSE_API" "$UNIT_FILE"; then
   ok "Veraltete Lizenz-Parameter aus $UNIT_FILE entfernt."
 fi
 
+# Migration: Startpasswort nicht mehr als Argument uebergeben (sonst in der
+# Prozessliste sichtbar), Datenverzeichnisse fuer andere Benutzer sperren.
+if [ -f "$UNIT_FILE" ] && grep -qF -- '-e ADMIN_PASSWORD=${ADMIN_PASSWORD}' "$UNIT_FILE"; then
+  sed -i 's| -e ADMIN_PASSWORD=${ADMIN_PASSWORD}| -e ADMIN_PASSWORD|' "$UNIT_FILE"
+  systemctl daemon-reload
+  ok "Uebergabe des Startpassworts in $UNIT_FILE umgestellt."
+fi
+protect_dirs
+
 CUR_TAG="$(env_get BESUCHERLOGIN_TAG)"; [ -n "$CUR_TAG" ] || die "Aktuelles Tag nicht ermittelbar."
 log "Aktuell: $CUR_TAG   →   Neu: $NEW_TAG"
 [ "$CUR_TAG" = "$NEW_TAG" ] && warn "Ziel-Tag entspricht dem aktuellen Tag."
@@ -36,6 +45,7 @@ log "Hole $IMAGE:$NEW_TAG"
 "$CR" pull "$IMAGE:$NEW_TAG" || die "Pull fehlgeschlagen – nichts geändert."
 
 # 3) Umschalten: vorheriges Tag merken, neues setzen, Service neu starten
+OLD_PREV_TAG="$(env_get BESUCHERLOGIN_PREV_TAG)"
 env_set BESUCHERLOGIN_PREV_TAG "$CUR_TAG"
 env_set BESUCHERLOGIN_TAG "$NEW_TAG"
 log "Starte Service mit $NEW_TAG neu…"
@@ -47,6 +57,9 @@ if wait_healthy 30; then
 else
   warn "Neue Version nicht gesund – automatischer Rollback auf $CUR_TAG."
   env_set BESUCHERLOGIN_TAG "$CUR_TAG"
+  # Vorheriges Tag zuruecknehmen, sonst zeigt rollback.sh auf die aktuelle Version.
+  if [ -n "$OLD_PREV_TAG" ]; then env_set BESUCHERLOGIN_PREV_TAG "$OLD_PREV_TAG"
+  else env_unset BESUCHERLOGIN_PREV_TAG || true; fi
   systemctl restart "$SERVICE"
   if wait_healthy 30; then
     warn "Rollback auf $CUR_TAG erfolgreich. Das Update ($NEW_TAG) wurde verworfen."

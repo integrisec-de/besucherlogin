@@ -18,7 +18,7 @@ command -v systemctl >/dev/null 2>&1 || die "systemd (systemctl) nicht gefunden.
 
 # 1) Persistentes Datenverzeichnis außerhalb des Containers --------------------
 log "Datenverzeichnis: $DATA_DIR"
-install -d "$DATA_DIR" "$BACKUP_DIR"
+install -d -m 700 "$DATA_DIR" "$BACKUP_DIR"
 chown -R "$APP_UID:$APP_GID" "$DATA_DIR"
 ok "angelegt (Eigentümer UID $APP_UID)"
 
@@ -64,6 +64,8 @@ chmod 600 "$TLS_DIR_HOST/key.pem"; chmod 644 "$TLS_DIR_HOST/cert.pem"
 # 4) systemd-Service (Autostart bei Boot, Neustart bei Absturz) ---------------
 log "Installiere systemd-Service: $SERVICE"
 install -d "$(dirname "$UNIT_FILE")"
+# ADMIN_PASSWORD ohne Wert: Die Runtime liest ihn aus der Umgebung (EnvironmentFile).
+# Mit Wert stuende das Startpasswort fuer alle Benutzer sichtbar in der Prozessliste.
 cat > "$UNIT_FILE" <<UNIT
 [Unit]
 Description=Besucherlogin (integrisec) – On-Prem Besuchermanagement
@@ -77,7 +79,7 @@ TimeoutStartSec=120
 Restart=always
 RestartSec=5
 ExecStartPre=-$CR_BIN rm -f $CONTAINER
-ExecStart=$CR_BIN run --rm --name $CONTAINER -p 443:8443 -p 80:8787 -v \${BESUCHERLOGIN_DATA}:/data:Z -e DB_PATH=/data/besucher.db -e TLS_DIR=/data/tls -e ADMIN_PASSWORD=\${ADMIN_PASSWORD} \${BESUCHERLOGIN_IMAGE}:\${BESUCHERLOGIN_TAG}
+ExecStart=$CR_BIN run --rm --name $CONTAINER -p 443:8443 -p 80:8787 -v \${BESUCHERLOGIN_DATA}:/data:Z -e DB_PATH=/data/besucher.db -e TLS_DIR=/data/tls -e ADMIN_PASSWORD \${BESUCHERLOGIN_IMAGE}:\${BESUCHERLOGIN_TAG}
 ExecStop=-$CR_BIN stop -t 10 $CONTAINER
 
 [Install]
@@ -85,7 +87,9 @@ WantedBy=multi-user.target
 UNIT
 
 systemctl daemon-reload
-systemctl enable --now "$SERVICE"
+systemctl enable "$SERVICE"
+# restart statt start: Laeuft der Dienst schon, greifen Tag und Unit sonst nicht.
+systemctl restart "$SERVICE"
 ok "Service aktiviert"
 
 # 5) Health + Persistenz prüfen ----------------------------------------------

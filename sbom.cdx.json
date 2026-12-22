@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
   "serialNumber": "urn:uuid:0d510e94-b584-4e11-bd72-fad1839a87cb",
-  "version": 2,
+  "version": 3,
   "metadata": {
-    "timestamp": "2026-12-22T07:30:00Z",
+    "timestamp": "2026-12-22T08:20:00Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -21,9 +21,9 @@
     },
     "component": {
       "type": "application",
-      "bom-ref": "besucherlogin@1.0.2",
+      "bom-ref": "besucherlogin@1.0.3",
       "name": "besucherlogin",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Digitales Besucherbuch fuer Empfang und Pforte, self-hosted",
       "supplier": {
         "name": "integrisec (Steven Mai)"
@@ -391,7 +391,7 @@
   ],
   "dependencies": [
     {
-      "ref": "besucherlogin@1.0.2",
+      "ref": "besucherlogin@1.0.3",
       "dependsOn": [
         "qrcode-generator",
         "assets/fonts/outfit-400.woff2",
