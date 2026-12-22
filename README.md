@@ -30,7 +30,7 @@ Behörden, Industrie, Versorger, Bildung, Gesundheitswesen.
 
 ## Schnellstart
 
-Voraussetzung: **Node.js 24+** (für `node:sqlite`). Keine weiteren Abhängigkeiten,
+Voraussetzung: **Node.js 24 LTS** in der jeweils aktuellen Fassung (für `node:sqlite`). Keine weiteren Abhängigkeiten,
 kein Build, kein Paketmanager-Install.
 
 ```bash
@@ -59,6 +59,9 @@ Erreichbar unter `http://localhost:8787`. Beim ersten Start wird der Benutzer
 | `TLS_DIR` | neben `DB_PATH` | Verzeichnis für Zertifikat und Schlüssel |
 | `ADMIN_PASSWORD` | `admin` | Startpasswort, nur beim allerersten Start |
 | `DEMO` | – | `true` schaltet Admin-Schreibaktionen ab |
+
+> Für den produktiven Betrieb `DB_PATH` und `TLS_DIR` auf einen Ordner **außerhalb**
+> des Programmordners legen, den nur der Dienstbenutzer lesen darf.
 
 ## Betriebsarten
 

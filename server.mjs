@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { existsSync, statSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { X509Certificate, createPrivateKey } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { dirname, join, normalize } from "node:path";
+import { dirname, join, normalize, relative, sep } from "node:path";
 
 import { onRequest, hashPassword, purgeOldVisitors, requireAdmin } from "./functions/[[path]].js";
 
@@ -119,6 +119,10 @@ const MIME = {
   ".png": "image/png",
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".txt": "text/plain; charset=utf-8",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2"
 };
@@ -128,13 +132,24 @@ function mimeFor(file) {
   return MIME[file.substring(dot).toLowerCase()] || "application/octet-stream";
 }
 
+// Positivliste: Nur was zur Oberfläche gehört, wird ausgeliefert. Datenbank,
+// TLS-Schlüssel und Quelltext können je nach Konfiguration im selben Ordner
+// liegen und dürfen nie über HTTP erreichbar sein.
+const PUBLIC_ROOT = /^(?:[^/]+\.(?:html|png|jpe?g|gif|webp|svg|ico)|branding\.js|qrcode\.js)$/i;
+const PUBLIC_ASSETS = /^assets\/.+\.(?:css|js|png|jpe?g|gif|webp|svg|ico|woff2|txt)$/i;
+
+function isPublicFile(full) {
+  const rel = relative(ROOT, full).split(sep).join("/");
+  return PUBLIC_ROOT.test(rel) || PUBLIC_ASSETS.test(rel);
+}
+
 // Mirror Cloudflare Pages clean-URL behaviour: "/login" -> login.html
 function resolveFile(pathname) {
   let rel = decodeURIComponent(pathname).replace(/^\/+/, "");
   if (rel === "") rel = "index.html";
   for (const candidate of [rel, rel + ".html"]) {
     const full = normalize(join(ROOT, candidate));
-    if (!full.startsWith(ROOT)) continue; // path-traversal guard
+    if (!isPublicFile(full)) continue; // auch Schutz gegen Path-Traversal
     if (existsSync(full) && statSync(full).isFile()) return full;
   }
   return null;

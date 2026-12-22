@@ -14,7 +14,43 @@
 //   VISITORS_KV   visitor:<id>
 //   AUDIT_KV      audit:<ts>:<user>   (optional)
 
+// ------------ Sicherheits-Header ------------
+// Gelten für jede Antwort, auch für statische Dateien. script-src braucht noch
+// 'unsafe-inline', weil die HTML-Seiten Inline-Skripte und onclick-Attribute
+// haben. img-src erlaubt http(s), damit eine externe Logo-URL aus dem Branding
+// funktioniert. HSTS wird bewusst nicht gesetzt: Das entscheidet der Betreiber.
+export const SICHERHEITS_HEADER = {
+  "content-security-policy": [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https: http:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'"
+  ].join("; "),
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+};
+
+export function mitSicherheitsHeadern(response) {
+  const res = new Response(response.body, response);
+  for (const [name, wert] of Object.entries(SICHERHEITS_HEADER)) {
+    if (!res.headers.has(name)) res.headers.set(name, wert);
+  }
+  return res;
+}
+
 export async function onRequest(context) {
+  return mitSicherheitsHeadern(await bearbeiten(context));
+}
+
+async function bearbeiten(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const path = url.pathname;

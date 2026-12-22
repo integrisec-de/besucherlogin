@@ -8,9 +8,11 @@
 # Bauen (aus dem Repo-Root):
 #   podman build -f appliance/Containerfile -t besucherlogin:dev .
 # ----------------------------------------------------------------------------
-FROM node:24-slim
+FROM node:24.24.0-slim
+# Feste Version, damit nachvollziehbar ist, welcher Node-Stand im Image steckt.
+# Bei Node-Sicherheitsupdates hier anheben und ein neues Tag veröffentlichen.
 # Für bit-genaue Reproduzierbarkeit den Base-Layer per Digest pinnen, z. B.:
-#   FROM node:24-slim@sha256:<digest>
+#   FROM node:24.24.0-slim@sha256:<digest>
 
 LABEL org.opencontainers.image.title="Besucherlogin" \
       org.opencontainers.image.vendor="integrisec" \

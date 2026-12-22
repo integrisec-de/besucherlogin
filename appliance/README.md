@@ -5,7 +5,7 @@ Auslieferung als **Container-Image** auf einer schlanken Kunden-VM. Hypervisor-u
 
 ```
 appliance/
-  Containerfile        schlankes Image (node:24-slim, node:sqlite eingebaut, kein Build-Step)
+  Containerfile        schlankes Image (node:24.24.0-slim, node:sqlite eingebaut, kein Build-Step)
   setup.sh             Erstinstallation (Runtime-Check, Volume, Service, Health)
   update.sh            Update auf neues Tag – mit Backup + Auto-Rollback
   rollback.sh          zurück auf vorheriges/angegebenes Tag
@@ -44,7 +44,7 @@ Ein Image-/Container-Tausch fasst `/opt/besucherlogin/data` **nie** an – die D
 Gebraucht wird nur das Verzeichnis `appliance/`. Ohne Git, direkt aus dem Release:
 
 ```bash
-VERSION=v1.0.1
+VERSION=v1.0.2
 curl -fsSL https://github.com/integrisec-de/besucherlogin/archive/refs/tags/$VERSION.tar.gz \
   | tar -xz --strip-components=1 besucherlogin-${VERSION#v}/appliance
 cd appliance && chmod +x *.sh
@@ -53,7 +53,7 @@ cd appliance && chmod +x *.sh
 Alternativ das ganze Repo per Git:
 
 ```bash
-git clone --depth 1 --branch v1.0.1 https://github.com/integrisec-de/besucherlogin.git
+git clone --depth 1 --branch v1.0.2 https://github.com/integrisec-de/besucherlogin.git
 cd besucherlogin/appliance && chmod +x *.sh
 ```
 
@@ -62,7 +62,7 @@ Das `chmod` ist nötig – im Archiv sind die Scripts nicht als ausführbar mark
 ## Installation (einmalig)
 
 ```bash
-sudo ./setup.sh v1.0.1      # ohne Tag = latest
+sudo ./setup.sh v1.0.2      # ohne Tag = latest
 ```
 
 Das Script legt Volume + Service an, startet den Container, prüft Health und gibt das

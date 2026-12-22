@@ -1,10 +1,11 @@
 {
   "name": "besucherlogin",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "Apache-2.0",
   "type": "module",
   "description": "integrisec Besuchermanagement – single-tenant, portable (Cloudflare Pages / Node inhouse)",
   "scripts": {
-    "start": "node --experimental-sqlite server.mjs"
+    "start": "node --experimental-sqlite server.mjs",
+    "test": "node --test"
   }
 }
