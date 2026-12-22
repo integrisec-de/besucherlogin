@@ -27,7 +27,7 @@ body:
     id: version
     attributes:
       label: Version oder Commit
-      placeholder: "v1.0.1 oder 7d27069"
+      placeholder: "v1.0.2"
     validations:
       required: true
 

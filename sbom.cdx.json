@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
   "serialNumber": "urn:uuid:0d510e94-b584-4e11-bd72-fad1839a87cb",
-  "version": 1,
+  "version": 2,
   "metadata": {
-    "timestamp": "2026-09-12T12:40:46Z",
+    "timestamp": "2026-12-22T07:30:00Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -21,9 +21,9 @@
     },
     "component": {
       "type": "application",
-      "bom-ref": "besucherlogin@1.0.1",
+      "bom-ref": "besucherlogin@1.0.2",
       "name": "besucherlogin",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Digitales Besucherbuch fuer Empfang und Pforte, self-hosted",
       "supplier": {
         "name": "integrisec (Steven Mai)"
@@ -246,10 +246,10 @@
     {
       "type": "container",
       "bom-ref": "node-24-slim",
-      "name": "node:24-slim",
-      "version": "24-slim",
+      "name": "node:24.24.0-slim",
+      "version": "24.24.0-slim",
       "description": "Base-Image der On-Prem-Appliance (Debian-basiert)",
-      "purl": "pkg:docker/node@24-slim",
+      "purl": "pkg:docker/node@24.24.0-slim",
       "scope": "required",
       "licenses": [
         {
@@ -391,7 +391,7 @@
   ],
   "dependencies": [
     {
-      "ref": "besucherlogin@1.0.1",
+      "ref": "besucherlogin@1.0.2",
       "dependsOn": [
         "qrcode-generator",
         "assets/fonts/outfit-400.woff2",
