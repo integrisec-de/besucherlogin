@@ -46,7 +46,8 @@ jobs:
         with:
           context: .
           file: appliance/Containerfile
-          push: true
+          # Docker- statt OCI-Format: Nur so uebernimmt Podman den HEALTHCHECK.
+          outputs: type=registry,oci-mediatypes=false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: false

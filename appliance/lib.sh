@@ -58,6 +58,14 @@ env_unset() {
   sed -i "/^$key=/d" "$ENV_FILE"
 }
 
+# Daten und Backups enthalten Besucherdaten und Passwort-Hashes: Zugriff nur fuer
+# den Container-Benutzer bzw. root, nicht fuer andere Benutzer der VM.
+protect_dirs() {
+  local data; data="$(env_get BESUCHERLOGIN_DATA)"; data="${data:-$DATA_DIR}"
+  if [ -d "$data" ]; then chmod 700 "$data"; fi
+  if [ -d "$BACKUP_DIR" ]; then chmod 700 "$BACKUP_DIR"; fi
+}
+
 # Wartet, bis die App im laufenden Container gesund antwortet (Default 30x2s).
 wait_healthy() {
   local tries="${1:-30}" i

@@ -37,14 +37,14 @@ Ein Image-/Container-Tausch fasst `/opt/besucherlogin/data` **nie** an – die D
 
 ## Voraussetzungen (Kunden-VM)
 
-- Linux mit **systemd** und **rootful podman** (oder docker), `openssl`
+- Linux mit **systemd** und **rootful podman** (oder docker), `openssl`, `curl`
 
 ## Dateien auf die VM holen
 
 Gebraucht wird nur das Verzeichnis `appliance/`. Ohne Git, direkt aus dem Release:
 
 ```bash
-VERSION=v1.0.2
+VERSION=v1.0.3
 curl -fsSL https://github.com/integrisec-de/besucherlogin/archive/refs/tags/$VERSION.tar.gz \
   | tar -xz --strip-components=1 besucherlogin-${VERSION#v}/appliance
 cd appliance && chmod +x *.sh
@@ -53,7 +53,7 @@ cd appliance && chmod +x *.sh
 Alternativ das ganze Repo per Git:
 
 ```bash
-git clone --depth 1 --branch v1.0.2 https://github.com/integrisec-de/besucherlogin.git
+git clone --depth 1 --branch v1.0.3 https://github.com/integrisec-de/besucherlogin.git
 cd besucherlogin/appliance && chmod +x *.sh
 ```
 
@@ -62,7 +62,7 @@ Das `chmod` ist nötig – im Archiv sind die Scripts nicht als ausführbar mark
 ## Installation (einmalig)
 
 ```bash
-sudo ./setup.sh v1.0.2      # ohne Tag = latest
+sudo ./setup.sh v1.0.3      # ohne Tag = latest
 ```
 
 Das Script legt Volume + Service an, startet den Container, prüft Health und gibt das
@@ -70,6 +70,9 @@ Das Script legt Volume + Service an, startet den Container, prüft Health und gi
 (self-signed ab Werk; eigenes Zertifikat im Adminbereich unter „TLS" einspielbar, Live-Reload).
 
 ## Update (per Konsole)
+
+Zuerst die Dateien der neuen Version holen (siehe [Dateien auf die VM holen](#dateien-auf-die-vm-holen)),
+weil auch die Scripts selbst Korrekturen enthalten können. Dann daraus:
 
 ```bash
 sudo ./update.sh v1.1.0
@@ -132,7 +135,7 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 Manuell/lokal:
 
 ```bash
-podman build -f appliance/Containerfile -t ghcr.io/<owner>/besucherlogin:vX.Y.Z .
+podman build --format docker -f appliance/Containerfile -t ghcr.io/<owner>/besucherlogin:vX.Y.Z .
 podman push ghcr.io/<owner>/besucherlogin:vX.Y.Z
 ```
 

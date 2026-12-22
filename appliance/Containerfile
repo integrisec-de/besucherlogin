@@ -6,7 +6,7 @@
 # Debian-slim (glibc) ist die sichere Wahl, weil node:sqlite noch experimentell ist.
 #
 # Bauen (aus dem Repo-Root):
-#   podman build -f appliance/Containerfile -t besucherlogin:dev .
+#   podman build --format docker -f appliance/Containerfile -t besucherlogin:dev .
 # ----------------------------------------------------------------------------
 FROM node:24.24.0-slim
 # Feste Version, damit nachvollziehbar ist, welcher Node-Stand im Image steckt.
