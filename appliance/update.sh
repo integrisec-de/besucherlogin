@@ -46,7 +46,10 @@ log "Hole $IMAGE:$NEW_TAG"
 
 # 3) Umschalten: vorheriges Tag merken, neues setzen, Service neu starten
 OLD_PREV_TAG="$(env_get BESUCHERLOGIN_PREV_TAG)"
-env_set BESUCHERLOGIN_PREV_TAG "$CUR_TAG"
+OLD_IMAGE="$(env_get BESUCHERLOGIN_IMAGE)"
+# Gleiches Tag nochmal: vorheriges Tag behalten, sonst zeigt rollback.sh auf sich selbst.
+if [ "$CUR_TAG" != "$NEW_TAG" ]; then env_set BESUCHERLOGIN_PREV_TAG "$CUR_TAG"; fi
+env_set BESUCHERLOGIN_IMAGE "$IMAGE"
 env_set BESUCHERLOGIN_TAG "$NEW_TAG"
 log "Starte Service mit $NEW_TAG neu…"
 systemctl restart "$SERVICE"
@@ -59,6 +62,7 @@ if wait_healthy 30; then
 else
   warn "Neue Version nicht gesund – automatischer Rollback auf $CUR_TAG."
   env_set BESUCHERLOGIN_TAG "$CUR_TAG"
+  env_set BESUCHERLOGIN_IMAGE "${OLD_IMAGE:-$IMAGE}"
   # Vorheriges Tag zuruecknehmen, sonst zeigt rollback.sh auf die aktuelle Version.
   if [ -n "$OLD_PREV_TAG" ]; then env_set BESUCHERLOGIN_PREV_TAG "$OLD_PREV_TAG"
   else env_unset BESUCHERLOGIN_PREV_TAG || true; fi
