@@ -48,15 +48,10 @@ TLS_DIR_HOST="$DATA_DIR/tls"
 if [ ! -f "$TLS_DIR_HOST/cert.pem" ]; then
   log "Erzeuge self-signed TLS-Zertifikat…"
   install -d "$TLS_DIR_HOST"
-  HOST="${BESUCHERLOGIN_HOSTNAME:-$(hostname -f 2>/dev/null || hostname)}"
-  IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-  SAN="DNS:${HOST},DNS:localhost"
-  [ -n "$IP" ] && SAN="${SAN},IP:${IP}"
-  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
-    -keyout "$TLS_DIR_HOST/key.pem" -out "$TLS_DIR_HOST/cert.pem" \
-    -subj "/CN=${HOST}" -addext "subjectAltName=${SAN}" >/dev/null 2>&1 \
-    || die "openssl-Zertifikatserstellung fehlgeschlagen."
-  ok "self-signed Zertifikat für ${HOST}"
+  create_cert "$TLS_DIR_HOST" || die "openssl-Zertifikatserstellung fehlgeschlagen."
+  ok "self-signed Zertifikat für $(cert_host)"
+else
+  cert_hint "$TLS_DIR_HOST/cert.pem"
 fi
 chown -R "$APP_UID:$APP_GID" "$TLS_DIR_HOST"
 chmod 600 "$TLS_DIR_HOST/key.pem"; chmod 644 "$TLS_DIR_HOST/cert.pem"

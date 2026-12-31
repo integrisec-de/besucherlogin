@@ -759,6 +759,10 @@
       const art = s.selfSigned ? "selbstsigniert" : "eigenes Zertifikat";
       el.className = "status ok";
       el.textContent = `✓ Zertifikat gültig bis ${until} (${art})`;
+      if (s.validTo && new Date(s.validTo) - Date.now() < 60 * 86400000) {
+        el.className = "status error";
+        el.textContent = `Zertifikat läuft am ${until} ab (${art}), bitte erneuern.`;
+      }
     } else {
       el.className = "status error";
       el.textContent = "✗ " + (s.reason || "Zertifikat nicht ok");
