@@ -10,6 +10,7 @@ appliance/
   update.sh            Update auf neues Tag – mit Backup + Auto-Rollback
   rollback.sh          zurück auf vorheriges/angegebenes Tag
   backup.sh            konsistentes DB-Backup (VACUUM INTO, ohne Downtime)
+  renew-cert.sh        mitgeliefertes TLS-Zertifikat erneuern
   lib.sh               gemeinsame Konfiguration/Helfer (per Env überschreibbar)
 ```
 
@@ -44,7 +45,7 @@ Ein Image-/Container-Tausch fasst `/opt/besucherlogin/data` **nie** an – die D
 Gebraucht wird nur das Verzeichnis `appliance/`. Ohne Git, direkt aus dem Release:
 
 ```bash
-VERSION=v1.0.3
+VERSION=v1.0.4
 curl -fsSL https://github.com/integrisec-de/besucherlogin/archive/refs/tags/$VERSION.tar.gz \
   | tar -xz --strip-components=1 besucherlogin-${VERSION#v}/appliance
 cd appliance && chmod +x *.sh
@@ -53,7 +54,7 @@ cd appliance && chmod +x *.sh
 Alternativ das ganze Repo per Git:
 
 ```bash
-git clone --depth 1 --branch v1.0.3 https://github.com/integrisec-de/besucherlogin.git
+git clone --depth 1 --branch v1.0.4 https://github.com/integrisec-de/besucherlogin.git
 cd besucherlogin/appliance && chmod +x *.sh
 ```
 
@@ -62,7 +63,7 @@ Das `chmod` ist nötig – im Archiv sind die Scripts nicht als ausführbar mark
 ## Installation (einmalig)
 
 ```bash
-sudo ./setup.sh v1.0.3      # ohne Tag = latest
+sudo ./setup.sh v1.0.4      # ohne Tag = latest
 ```
 
 Das Script legt Volume + Service an, startet den Container, prüft Health und gibt das
@@ -81,6 +82,24 @@ sudo ./update.sh v1.1.0
 Ablauf automatisch: **DB-Backup → neues Image ziehen → Tag umschalten → Service-Neustart →
 Health-Check**. Wird die neue Version nicht gesund, erfolgt **automatischer Rollback** aufs
 alte Tag. Daten bleiben unangetastet (gleiches Volume).
+
+## TLS-Zertifikat
+
+`setup.sh` erzeugt ein selbstsigniertes Zertifikat mit **ECDSA P-384**, gültig 825 Tage. Für den
+Dauerbetrieb empfehlen wir ein eigenes Zertifikat (z. B. aus der Firmen-CA), einzuspielen im
+Adminbereich unter „TLS".
+
+Bis v1.0.3 war es ein RSA-2048-Zertifikat mit 10 Jahren Laufzeit. Es bleibt bei einem Update
+unverändert in Betrieb, `update.sh` weist nur darauf hin. Erneuern, sobald es passt:
+
+```bash
+sudo ./renew-cert.sh
+```
+
+Das Script tauscht nur das mitgelieferte Zertifikat, nie ein eigenes, und startet den Service neu.
+Danach zeigen Browser und Tablets die Zertifikatswarnung einmal neu an. Wurde das alte Zertifikat
+auf Geräten hinterlegt, dort das neue hinterlegen (`/opt/besucherlogin/data/tls/cert.pem`).
+`update.sh` erinnert ab 90 Tagen vor Ablauf, der Adminbereich ab 60 Tagen.
 
 ## Rollback (manuell)
 

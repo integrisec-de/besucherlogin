@@ -33,7 +33,7 @@ Hypervisor-unabhängiges **Container-Image** (VMware/Proxmox/Hyper-V), Podman be
 
 **Erstinstallation**
 ```
-sudo ./setup.sh v1.0.3
+sudo ./setup.sh v1.0.4
 ```
 Legt Daten-Volume + systemd-Service an, zieht das Image, startet den Container, prüft Health und gibt das **einmalige Admin-Passwort** aus. Danach erreichbar unter `https://<VM-IP>/` (zunächst selbstsigniert).
 
@@ -47,6 +47,7 @@ Backup → neues Image ziehen → Tag umschalten → `systemctl restart` → Hea
 ```
 sudo ./rollback.sh [vX.Y.Z]    # zurück auf voriges/angegebenes Tag
 sudo ./backup.sh               # konsistentes DB-Backup (VACUUM INTO, ohne Downtime)
+sudo ./renew-cert.sh           # mitgeliefertes TLS-Zertifikat erneuern (ECDSA P-384)
 ```
 
 | Pfad | Inhalt |

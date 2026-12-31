@@ -21,9 +21,9 @@
     },
     "component": {
       "type": "application",
-      "bom-ref": "besucherlogin@1.0.3",
+      "bom-ref": "besucherlogin@1.0.4",
       "name": "besucherlogin",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "description": "Digitales Besucherbuch fuer Empfang und Pforte, self-hosted",
       "supplier": {
         "name": "integrisec (Steven Mai)"
@@ -391,7 +391,7 @@
   ],
   "dependencies": [
     {
-      "ref": "besucherlogin@1.0.3",
+      "ref": "besucherlogin@1.0.4",
       "dependsOn": [
         "qrcode-generator",
         "assets/fonts/outfit-400.woff2",

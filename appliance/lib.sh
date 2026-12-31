@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gemeinsame Konfiguration + Helfer für die Besucherlogin-Appliance-Scripts.
-# Wird von setup.sh / update.sh / rollback.sh / backup.sh per `source` geladen.
+# Wird von setup.sh / update.sh / rollback.sh / backup.sh / renew-cert.sh per `source` geladen.
 
 set -euo pipefail
 
@@ -64,6 +64,51 @@ protect_dirs() {
   local data; data="$(env_get BESUCHERLOGIN_DATA)"; data="${data:-$DATA_DIR}"
   if [ -d "$data" ]; then chmod 700 "$data"; fi
   if [ -d "$BACKUP_DIR" ]; then chmod 700 "$BACKUP_DIR"; fi
+}
+
+# ---- Self-signed Zertifikat --------------------------------------------------
+# 825 Tage: laengere Laufzeiten lehnen Apple-Geraete auch dann ab, wenn das
+# Zertifikat dort als vertrauenswuerdig hinterlegt ist.
+CERT_DAYS=825
+
+cert_host() { printf '%s' "${BESUCHERLOGIN_HOSTNAME:-$(hostname -f 2>/dev/null || hostname)}"; }
+
+# Schreibt key.pem und cert.pem (ECDSA P-384) in den angegebenen Ordner.
+create_cert() {
+  local dir="$1" host ip san
+  host="$(cert_host)"
+  ip="$(hostname -I 2>/dev/null | awk '{print $1}')" || ip=""
+  san="DNS:${host},DNS:localhost"
+  if [ -n "$ip" ]; then san="${san},IP:${ip}"; fi
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -sha384 -nodes -days "$CERT_DAYS" \
+    -keyout "$dir/key.pem" -out "$dir/cert.pem" \
+    -subj "/CN=${host}" -addext "subjectAltName=${san}" -addext "extendedKeyUsage=serverAuth" \
+    >/dev/null 2>&1
+}
+
+# Stammt das Zertifikat aus setup.sh / renew-cert.sh? (self-signed und "localhost"
+# im SAN). Vom Kunden eingespielte Zertifikate fassen die Scripts nie an.
+cert_is_ours() {
+  local cert="$1" subject issuer
+  subject="$(openssl x509 -in "$cert" -noout -subject 2>/dev/null)" || return 1
+  issuer="$(openssl x509 -in "$cert" -noout -issuer 2>/dev/null)" || return 1
+  [ "${subject#subject=}" = "${issuer#issuer=}" ] || return 1
+  openssl x509 -in "$cert" -noout -text 2>/dev/null | grep -qE 'DNS:localhost(,|$)'
+}
+
+# Hinweis, wenn das mitgelieferte Zertifikat erneuert werden sollte. Bewusst kein
+# automatischer Tausch: Geraete, die das alte Zertifikat kennen, warnen danach neu.
+cert_hint() {
+  local cert="$1" why=""
+  if [ ! -f "$cert" ] || ! cert_is_ours "$cert"; then return 0; fi
+  if ! openssl x509 -in "$cert" -noout -checkend $((90 * 86400)) >/dev/null 2>&1; then
+    why="läuft in weniger als 90 Tagen ab oder ist abgelaufen"
+  elif openssl x509 -in "$cert" -noout -text 2>/dev/null | grep -q 'rsaEncryption'; then
+    why="nutzt noch RSA"
+  fi
+  if [ -n "$why" ]; then
+    warn "Das self-signed Zertifikat $why. Erneuern:  sudo ./renew-cert.sh"
+  fi
 }
 
 # Wartet, bis die App im laufenden Container gesund antwortet (Default 30x2s).

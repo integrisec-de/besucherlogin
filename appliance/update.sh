@@ -54,6 +54,8 @@ systemctl restart "$SERVICE"
 # 4) Health prüfen – sonst automatischer Rollback aufs alte Tag
 if wait_healthy 30; then
   ok "Update auf $NEW_TAG erfolgreich (Backup unter $BACKUP_DIR, vorher $CUR_TAG)."
+  DATA="$(env_get BESUCHERLOGIN_DATA)"
+  cert_hint "${DATA:-$DATA_DIR}/tls/cert.pem"
 else
   warn "Neue Version nicht gesund – automatischer Rollback auf $CUR_TAG."
   env_set BESUCHERLOGIN_TAG "$CUR_TAG"
