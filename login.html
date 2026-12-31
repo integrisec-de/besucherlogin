@@ -75,6 +75,13 @@ async function login() {
         return;
       }
       msg.className = "status error";
+      if (res.status === 429) {
+        const s = Number(err && err.retryAfter) || 60;
+        const wait = s > 90 ? Math.ceil(s / 60) + " Minuten" : s + " Sekunden";
+        msg.textContent = `Zu viele Fehlversuche. Bitte in ${wait} erneut versuchen.`;
+        btn.disabled = false;
+        return;
+      }
       msg.textContent = (err && err.error === "2fa_invalid") ? "2FA-Code falsch." : "Login fehlgeschlagen.";
       btn.disabled = false;
       return;

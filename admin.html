@@ -46,7 +46,7 @@
       </div>
       <div>
         <label>Passwort</label>
-        <input type="password" id="new-password" />
+        <input type="password" id="new-password" placeholder="mind. 12 Zeichen" autocomplete="new-password" />
       </div>
       <div>
         <label>Rolle</label>
@@ -315,7 +315,7 @@
           <td>${
             u.username === "admin"
               ? `<span class="muted" style="font-size:0.8rem;">System-Admin</span>`
-              : `<button class="btn-danger btn-small" type="button" onclick="deleteUser('${esc(u.username)}')">Löschen</button>`
+              : `<button class="btn-danger btn-small" type="button" data-username="${esc(u.username)}" onclick="deleteUser(this.dataset.username)">Löschen</button>`
           }</td>
         </tr>`;
     });
@@ -377,9 +377,9 @@
   async function changePassword() {
     const oldPwd = prompt("Altes Passwort:");
     if (oldPwd === null) return;
-    const newPwd = prompt("Neues Passwort (mind. 6 Zeichen):");
+    const newPwd = prompt("Neues Passwort (mind. 12 Zeichen):");
     if (newPwd === null) return;
-    if (!newPwd || newPwd.length < 6) { alert("Neues Passwort ist zu kurz."); return; }
+    if (!newPwd || newPwd.length < 12) { alert("Neues Passwort ist zu kurz."); return; }
 
     const res = await apiFetch("/auth/change-password", {
       method: "POST",

@@ -66,7 +66,7 @@ sudo ./renew-cert.sh           # mitgeliefertes TLS-Zertifikat erneuern (ECDSA P
 ## Querschnitt
 
 - **Backup/Restore/Import:** verschlüsseltes Voll-Backup (AES-GCM + Passphrase); Restore mit automatischem Pre-Restore-Snapshot + `Rückgängig`; additiver CSV-Import. Zusätzlich VM-Backup von `/opt/besucherlogin` (Kunde).
-- **Sicherheit & DSGVO:** PBKDF2-Passwörter, 2FA (TOTP), Backups AES-GCM-verschlüsselt, Aufbewahrungsfrist mit Auto-Löschung; inhouse bleiben alle Daten beim Kunden. **Externe Requests:** keine (Fonts/Logo/QR werden lokal ausgeliefert); optionale Logo-URL.
+- **Sicherheit & DSGVO:** PBKDF2-Passwörter (mind. 12 Zeichen), wachsende Wartezeit nach 5 Fehlversuchen, Sperren/Löschen/Passwortwechsel beenden laufende Sitzungen sofort, 2FA (TOTP), Backups AES-GCM-verschlüsselt, Aufbewahrungsfrist mit Auto-Löschung; inhouse bleiben alle Daten beim Kunden. **Externe Requests:** keine (Fonts/Logo/QR werden lokal ausgeliefert); optionale Logo-URL.
 - **Funktionen:** Besuchererfassung + Check-in/out, Suche/Filter, Statistik + CSV, Audit-Log, Einstellungen (Session/Aufbewahrung), White-Label (Logo-URL + Farbpalette), 2FA, Backup.
 
 ---

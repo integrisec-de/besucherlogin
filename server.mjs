@@ -206,10 +206,28 @@ async function seedAdmin() {
 }
 
 // ---------------------------------------------------------------- http bridge
-function readBody(req) {
+// Größenlimit: Ohne Anmeldung nimmt der Server nur kleine Anfragen an.
+const MAX_BODY = 1024 * 1024;
+const MAX_BODY_ADMIN = 200 * 1024 * 1024; // Backup einspielen, CSV-Import
+const BIG_BODY_PATHS = new Set(["/backup/restore", "/visitors/import"]);
+
+async function bodyLimit(req, url) {
+  if (!BIG_BODY_PATHS.has(new URL(url).pathname)) return MAX_BODY;
+  const admin = await requireAdmin(env, new Request(url, { headers: req.headers }));
+  return admin ? MAX_BODY_ADMIN : MAX_BODY;
+}
+
+function readBody(req, limit) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", c => chunks.push(c));
+    let size = 0;
+    req.on("data", c => {
+      size += c.length;
+      if (size <= limit) return chunks.push(c);
+      chunks.length = 0;
+      req.pause();
+      reject(Object.assign(new Error("Anfrage zu groß"), { tooLarge: true }));
+    });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
@@ -282,7 +300,7 @@ async function handleApp(req, res) {
   try {
     const url = "http://" + (req.headers.host || "localhost") + req.url;
     const hasBody = !["GET", "HEAD"].includes(req.method);
-    const bodyBuf = hasBody ? await readBody(req) : null;
+    const bodyBuf = hasBody ? await readBody(req, await bodyLimit(req, url)) : null;
 
     const request = new Request(url, {
       method: req.method,
@@ -294,11 +312,16 @@ async function handleApp(req, res) {
       return await handleTls(request, res);
     }
 
-    const response = await onRequest({ request, env });
+    const response = await onRequest({ request, env, clientIp: req.socket.remoteAddress });
     res.statusCode = response.status;
     response.headers.forEach((value, key) => res.setHeader(key, value));
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (err) {
+    if (err.tooLarge) {
+      res.writeHead(413, { "content-type": "text/plain; charset=utf-8", connection: "close" });
+      res.end("Anfrage zu groß", () => req.destroy());
+      return;
+    }
     console.error("Request error:", err);
     res.statusCode = 500;
     res.end("Internal Server Error");
