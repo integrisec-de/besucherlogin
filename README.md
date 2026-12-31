@@ -162,7 +162,7 @@ Einzelheiten in [appliance/README.md](appliance/README.md).
 
 - Besucherdaten verbleiben vollständig auf der eigenen Infrastruktur
 - Aufbewahrungsfrist einstellbar, Löschung automatisch
-- Passwörter mit PBKDF2, Backups AES-GCM-verschlüsselt
+- Passwörter mit PBKDF2 (mind. 12 Zeichen), Bremse nach Fehlversuchen, Backups AES-GCM-verschlüsselt
 - keine externen Aufrufe im Betrieb (Schriften und Logo lokal)
 
 ## Aufbau

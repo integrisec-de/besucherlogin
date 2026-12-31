@@ -65,7 +65,7 @@ async function bearbeiten(context) {
   if (isDemo(env) && isBlockedInDemo(path, method)) return demoBlocked();
 
   // ------------ AUTH ------------
-  if (path === "/auth/login" && method === "POST") return login(env, request);
+  if (path === "/auth/login" && method === "POST") return login(env, request, context.clientIp);
   if (path === "/auth/logout" && method === "POST") return logout(env, request);
   if (path === "/auth/me" && method === "GET") return whoAmI(env, request);
   if (path === "/auth/change-password" && method === "POST") return changePassword(env, request);
@@ -115,11 +115,11 @@ async function bearbeiten(context) {
     return updateVisitor(env, request, id);
   }
 
-  // ------------ Don't serve repo tooling / docs as public assets ------------
-  if (/^\/(functions|node_modules|\.wrangler|\.claude|\.git)\//.test(path) ||
-      /\.(md|toml|mjs)$/i.test(path) ||
-      path === "/sbom.cdx.json") {
-    return new Response("Not found", { status: 404 });
+  // ------------ Nur Oberfläche und Webseite ausliefern ------------
+  // Auf Pages ist das Ausgabeverzeichnis die Repo-Wurzel. Was nicht auf der
+  // Positivliste steht, wird wie eine unbekannte Seite behandelt.
+  if (!isPublicPath(path)) {
+    return serveFile(env, context, request, "/__nicht-gefunden");
   }
 
   // ------------ Static assets fallback ------------
@@ -135,6 +135,21 @@ async function bearbeiten(context) {
 // ====================================================================
 // Helpers
 // ====================================================================
+
+// Prüft den dekodierten Pfad, denn beim Ausliefern wird ebenfalls dekodiert.
+// Erlaubt: Seiten in der Wurzel (mit und ohne .html), Bilder, einzelne Dateien, assets/.
+const PUBLIC_FILES = new Set(["/", "/branding.js", "/qrcode.js", "/llms.txt", "/BingSiteAuth.xml"]);
+const PUBLIC_PAGE = /^\/[a-z0-9-]+(?:\.html)?\/?$/;
+const PUBLIC_KEYFILE = /^\/[0-9a-f]{32}\.txt$/; // IndexNow-Schlüssel
+const PUBLIC_IMAGE = /^\/[\w-]+\.(?:png|jpe?g|gif|webp|svg|ico)$/i;
+const PUBLIC_ASSET = /^\/assets\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.(?:css|js|png|jpe?g|gif|webp|svg|ico|woff2|txt)$/i;
+
+function isPublicPath(pathname) {
+  let p;
+  try { p = decodeURIComponent(pathname); } catch { return false; }
+  return PUBLIC_FILES.has(p) || PUBLIC_PAGE.test(p) || PUBLIC_KEYFILE.test(p) ||
+         PUBLIC_IMAGE.test(p) || PUBLIC_ASSET.test(p);
+}
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -303,7 +318,15 @@ async function getSession(env, request) {
     await env.SESSIONS_KV.delete("sess:" + token);
     return null;
   }
-  return { token, ...raw };
+  // Benutzer bei jeder Anfrage nachsehen: Sperren, Löschen, Rollenwechsel und
+  // neue Passwörter wirken damit sofort, auch auf laufende Sitzungen.
+  const user = await env.AUTH_KV.get("user:" + raw.username, { type: "json" });
+  const validFrom = user ? Math.max(user.createdAt || 0, user.passwordChangedAt || 0) : 0;
+  if (!user || user.disabled || (raw.createdAt || 0) < validFrom) {
+    await env.SESSIONS_KV.delete("sess:" + token);
+    return null;
+  }
+  return { token, ...raw, role: user.role || "user" };
 }
 
 async function createSession(env, user, settings) {
@@ -346,7 +369,79 @@ export async function requireAdmin(env, request) {
   return session;
 }
 
+// ----- Bremse gegen das Durchprobieren von Passwörtern und 2FA-Codes -----
+// Die ersten Versuche sind frei, danach wächst die Wartezeit bis zu einer
+// Obergrenze. Bewusst keine dauerhafte Sperre: Sonst könnte jeder im Netz den
+// Admin aussperren. Gezählt wird je Benutzer und Adresse, dazu großzügiger je
+// Benutzer über alle Adressen. Der Zähler liegt im Speicher des Prozesses und
+// wird vor der Prüfung erhöht, damit parallele Anfragen ihn nicht umgehen. (Auf
+// Cloudflare zählt jede Instanz für sich, dort zusätzlich eine Rate-Limit-Regel.)
+const attempts = new Map();
+const ATTEMPT_MEMORY_MS = 24 * 3600_000;
+const ATTEMPT_MAX_KEYS = 10_000;
+const LIMIT_CLIENT = { free: 5, firstMs: 30_000, maxMs: 15 * 60_000 };
+const LIMIT_USER = { free: 30, firstMs: 5_000, maxMs: 60_000 };
+
+function waitMs(limit, count) {
+  return count < limit.free ? 0 : Math.min(limit.maxMs, limit.firstMs * 2 ** Math.min(count - limit.free, 20));
+}
+
+// Meldet einen Versuch an. Ergebnis: { retryAfter } in Sekunden, wenn gerade
+// gewartet werden muss, sonst { success(), undo(), limited }.
+function beginAttempt(username, clientIp) {
+  const now = Date.now();
+  const name = username.toLowerCase().slice(0, 200);
+  const slots = [
+    { key: "c|" + (clientIp || "") + "|" + name, limit: LIMIT_CLIENT },
+    { key: "u|" + name, limit: LIMIT_USER }
+  ];
+  const until = Math.max(...slots.map(s => attempts.get(s.key)?.until || 0));
+  if (until > now) return { retryAfter: Math.ceil((until - now) / 1000) };
+
+  if (attempts.size >= ATTEMPT_MAX_KEYS) {
+    for (const [k, a] of attempts) if (now - a.last > ATTEMPT_MEMORY_MS) attempts.delete(k);
+    for (const k of attempts.keys()) {
+      if (attempts.size < ATTEMPT_MAX_KEYS) break;
+      attempts.delete(k);
+    }
+  }
+  for (const s of slots) {
+    const old = attempts.get(s.key);
+    const count = (old && now - old.last < ATTEMPT_MEMORY_MS ? old.count : 0) + 1;
+    attempts.delete(s.key); // ans Ende der Reihenfolge
+    attempts.set(s.key, { count, last: now, until: now + waitMs(s.limit, count) });
+  }
+  return {
+    limited: attempts.get(slots[0].key).count === LIMIT_CLIENT.free,
+    success() { for (const s of slots) attempts.delete(s.key); },
+    // Versuch war kein Fehler (Passwort richtig, 2FA-Code fehlt noch).
+    undo() {
+      for (const s of slots) {
+        const a = attempts.get(s.key);
+        if (a) { a.count--; a.until = 0; }
+      }
+    }
+  };
+}
+
+function tooManyAttempts(retryAfter) {
+  return new Response(JSON.stringify({ error: "too_many_attempts", retryAfter }), {
+    status: 429,
+    headers: { "content-type": "application/json; charset=utf-8", "retry-after": String(retryAfter) }
+  });
+}
+
 // ----- Password hashing (PBKDF2-SHA256, salted) -----
+
+export const MIN_PASSWORD_LENGTH = 12;
+const PASSWORD_TOO_SHORT = "Passwort zu kurz (mind. " + MIN_PASSWORD_LENGTH + " Zeichen)";
+// OWASP empfiehlt 600.000 Runden für PBKDF2-SHA256, Cloudflare Workers erlauben
+// höchstens 100.000.
+const ON_WORKERS = globalThis.navigator?.userAgent === "Cloudflare-Workers";
+const PBKDF2_ITERATIONS = ON_WORKERS ? 100_000 : 600_000;
+// Hash ohne passendes Passwort: Unbekannte Benutzer brauchen damit genauso lange
+// wie bekannte und lassen sich nicht an der Antwortzeit erkennen.
+const DUMMY_HASH = "pbkdf2:" + PBKDF2_ITERATIONS + ":" + "00".repeat(16) + ":" + "00".repeat(32);
 
 async function hashPasswordSha256(pw) {
   const enc = new TextEncoder().encode(pw);
@@ -358,7 +453,7 @@ async function hashPasswordSha256(pw) {
 export async function hashPassword(pw) {
   const enc = new TextEncoder().encode(pw);
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iterations = 100000;
+  const iterations = PBKDF2_ITERATIONS;
 
   const key = await crypto.subtle.importKey(
     "raw", enc, { name: "PBKDF2" }, false, ["deriveBits"]
@@ -494,32 +589,41 @@ async function audit(env, entry) {
 // AUTH
 // ====================================================================
 
-async function login(env, request) {
+async function login(env, request, clientIp) {
   const body = await readJson(request);
   if (!body) return new Response("Bad JSON", { status: 400 });
 
-  const username = (body.username || "").trim();
-  const password = body.password || "";
+  const username = String(body.username || "").trim();
+  const password = String(body.password || "");
+
+  // Das Demo-Passwort ist öffentlich, dort würde die Bremse nur Besucher aussperren.
+  const demo = isDemo(env);
+  const attempt = demo ? null : beginAttempt(username, clientIp);
+  if (attempt?.retryAfter) return tooManyAttempts(attempt.retryAfter);
 
   const user = await env.AUTH_KV.get("user:" + username, { type: "json" });
-  if (!user) return new Response("Unauthorized", { status: 401 });
-  if (user.disabled) return new Response("Disabled", { status: 403 });
-
-  const ok = await verifyPassword(password, user.passwordHash);
-  if (!ok) {
-    await audit(env, { username, action: "auth.login.failed", details: "Wrong password" });
+  const ok = await verifyPassword(password, user ? user.passwordHash : DUMMY_HASH);
+  if (!user || !ok) {
+    if (user) await audit(env, { username, action: "auth.login.failed", details: "Wrong password" });
+    if (user && attempt?.limited) await audit(env, { username, action: "auth.login.throttled", details: "ip=" + (clientIp || "") });
     return new Response("Unauthorized", { status: 401 });
   }
 
   // Second factor (TOTP), if enabled for this user
   if (user.twoFactorEnabled) {
-    const code = (body.code || "").trim();
-    if (!code) return jsonResponse({ error: "2fa_required" }, 401);
+    const code = String(body.code || "").trim();
+    if (!code) {
+      attempt?.undo();
+      return jsonResponse({ error: "2fa_required" }, 401);
+    }
     if (!(await verifyTotp(user.totpSecret, code))) {
       await audit(env, { username, action: "auth.login.2fa_failed", details: "" });
       return jsonResponse({ error: "2fa_invalid" }, 401);
     }
   }
+  attempt?.success();
+  if (user.disabled) return new Response("Disabled", { status: 403 });
+  if (!demo) await upgradePasswordHash(env, user, password);
 
   const settings = await getSettings(env);
   const session = await createSession(env, user, settings);
@@ -530,6 +634,18 @@ async function login(env, request) {
     username: user.username,
     role: user.role || "user"
   });
+}
+
+// Hebt ältere Hashes beim Anmelden auf die aktuelle Rundenzahl an.
+async function upgradePasswordHash(env, user, password) {
+  const [scheme, rounds] = (user.passwordHash || "").split(":");
+  if (scheme === "pbkdf2" && parseInt(rounds, 10) >= PBKDF2_ITERATIONS) return;
+  const passwordHash = await hashPassword(password);
+  // Frisch lesen: Der Benutzer kann in der Zwischenzeit geändert worden sein.
+  const key = "user:" + user.username;
+  const current = await env.AUTH_KV.get(key, { type: "json" });
+  if (!current || current.passwordHash !== user.passwordHash) return;
+  await env.AUTH_KV.put(key, JSON.stringify({ ...current, passwordHash }));
 }
 
 async function logout(env, request) {
@@ -553,19 +669,21 @@ async function changePassword(env, request) {
   const body = await readJson(request);
   if (!body) return new Response("Bad JSON", { status: 400 });
 
-  const oldPassword = body.oldPassword || "";
-  const newPassword = body.newPassword || "";
-  if (!newPassword || newPassword.length < 6) {
-    return new Response("Neues Passwort zu kurz (mind. 6 Zeichen)", { status: 400 });
-  }
+  const oldPassword = String(body.oldPassword || "");
+  const newPassword = String(body.newPassword || "");
+  if (newPassword.length < MIN_PASSWORD_LENGTH) return new Response(PASSWORD_TOO_SHORT, { status: 400 });
 
   const user = await env.AUTH_KV.get("user:" + session.username, { type: "json" });
   if (!user) return new Response("Not found", { status: 404 });
 
+  const attempt = beginAttempt(session.username, "change-password");
+  if (attempt.retryAfter) return new Response("Zu viele Versuche. Bitte in " + attempt.retryAfter + " Sekunden erneut versuchen.", { status: 429 });
   const ok = await verifyPassword(oldPassword, user.passwordHash);
   if (!ok) return new Response("Altes Passwort falsch", { status: 403 });
+  attempt.success();
 
   user.passwordHash = await hashPassword(newPassword);
+  user.passwordChangedAt = Date.now(); // beendet alle laufenden Sitzungen
   await env.AUTH_KV.put("user:" + session.username, JSON.stringify(user));
   await destroySession(env, request);
   await audit(env, { username: session.username, action: "auth.change-password", details: "" });
@@ -627,8 +745,11 @@ async function twoFactorDisable(env, request) {
 
   const user = await env.AUTH_KV.get("user:" + session.username, { type: "json" });
   if (!user) return new Response("Not found", { status: 404 });
-  if (user.twoFactorEnabled && !(await verifyTotp(user.totpSecret, code))) {
-    return new Response("Code ungültig", { status: 400 });
+  if (user.twoFactorEnabled) {
+    const attempt = beginAttempt(session.username, "2fa-disable");
+    if (attempt.retryAfter) return new Response("Zu viele Versuche. Bitte in " + attempt.retryAfter + " Sekunden erneut versuchen.", { status: 429 });
+    if (!(await verifyTotp(user.totpSecret, code))) return new Response("Code ungültig", { status: 400 });
+    attempt.success();
   }
 
   user.twoFactorEnabled = false;
@@ -677,6 +798,7 @@ async function createUser(env, request) {
   if (!username || !password) {
     return new Response("Username + Passwort erforderlich", { status: 400 });
   }
+  if (String(password).length < MIN_PASSWORD_LENGTH) return new Response(PASSWORD_TOO_SHORT, { status: 400 });
   const allowedRoles = ["user", "admin"];
   if (!allowedRoles.includes(role)) {
     return new Response("Ungültige Rolle", { status: 400 });
@@ -711,7 +833,9 @@ async function updateUser(env, request, username) {
   if (!body) return new Response("Bad JSON", { status: 400 });
 
   if (body.password) {
+    if (String(body.password).length < MIN_PASSWORD_LENGTH) return new Response(PASSWORD_TOO_SHORT, { status: 400 });
     existing.passwordHash = await hashPassword(body.password);
+    existing.passwordChangedAt = Date.now(); // beendet alle laufenden Sitzungen
   }
   if (body.role) {
     const allowedRoles = ["user", "admin"];
