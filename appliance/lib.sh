@@ -9,7 +9,8 @@ set -euo pipefail
 # unter der Organisation "integrisec-de" -> Default unten. Fuer einen eigenen
 # Namespace entsprechend setzen:
 #   export BESUCHERLOGIN_IMAGE=ghcr.io/<eigener-owner>/besucherlogin
-IMAGE="${BESUCHERLOGIN_IMAGE:-ghcr.io/integrisec-de/besucherlogin}"
+# Nach der Installation gilt der Wert aus dem Env-File weiter (siehe unten: IMAGE).
+DEFAULT_IMAGE="ghcr.io/integrisec-de/besucherlogin"
 DATA_DIR="${BESUCHERLOGIN_DATA:-/opt/besucherlogin/data}"
 BACKUP_DIR="${BESUCHERLOGIN_BACKUPS:-/opt/besucherlogin/backups}"
 ENV_FILE="${BESUCHERLOGIN_ENVFILE:-/etc/besucherlogin/besucherlogin.env}"
@@ -36,6 +37,10 @@ detect_runtime() {
 
 # Einzelnen Wert aus dem Env-File lesen (z. B. aktuelles Tag).
 env_get() { [ -f "$ENV_FILE" ] && sed -n "s/^$1=//p" "$ENV_FILE" | tail -n1 || true; }
+
+# Image-Quelle: Umgebungsvariable, sonst die der Installation, sonst der Default.
+IMAGE="${BESUCHERLOGIN_IMAGE:-$(env_get BESUCHERLOGIN_IMAGE)}"
+IMAGE="${IMAGE:-$DEFAULT_IMAGE}"
 
 # Schlüssel im Env-File idempotent setzen/ersetzen.
 env_set() {

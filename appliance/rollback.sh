@@ -18,7 +18,8 @@ CUR_TAG="$(env_get BESUCHERLOGIN_TAG)"
 log "Rollback: $CUR_TAG   →   $TARGET"
 "$CR" pull "$IMAGE:$TARGET" || warn "Pull fehlgeschlagen – versuche lokal vorhandenes Image."
 
-env_set BESUCHERLOGIN_PREV_TAG "$CUR_TAG"
+if [ "$CUR_TAG" != "$TARGET" ]; then env_set BESUCHERLOGIN_PREV_TAG "$CUR_TAG"; fi
+env_set BESUCHERLOGIN_IMAGE "$IMAGE"
 env_set BESUCHERLOGIN_TAG "$TARGET"
 systemctl restart "$SERVICE"
 
